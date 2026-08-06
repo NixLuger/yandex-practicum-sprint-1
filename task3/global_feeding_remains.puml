@@ -1,0 +1,33 @@
+@startuml L3_global_feeding_remains
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(api_gateway, "BFF центральной платформы", "Маршрутизация, аутентификация")
+Container_Ext(postgres_central, "Операционная БД центра", "PostgreSQL, хранит поставщиков, контракты, закупки")
+Container_Ext(timescaledb_central, "Хранилище временных рядов (центр)", "TimescaleDB, хранит фактические расходы кормов с агентов")
+Container_Ext(central_kafka_producer, "Producer Kafka (центральный)", "Публикация информации о распределении остатков")
+
+Container_Boundary(global_feeding_remains, "Сервис глобального управления остатками кормов") {
+    Component(rest_ctrl, "REST Controller", "Spring Boot", "Принимает запросы от BFF: управление поставщиками, планирование закупок, просмотр остатков")
+    Component(remains_service, "Remains Service", "Spring Boot", "Основная бизнес-логика: управление поставщиками, расчёт потребности, планирование закупок")
+    Component(supplier_repo, "Supplier Repository", "Spring Data JPA", "Работа с поставщиками, контрактами, ценами (postgres_central)")
+    Component(remains_repo, "Remains Repository", "Spring Data JPA", "Работа с остатками кормов на складах (postgres_central)")
+    Component(tsdb_reader, "TimescaleDB Reader", "Spring Data JDBC", "Чтение фактических расходов кормов из timescaledb_central")
+    Component(kafka_publisher, "Kafka Publisher", "Spring Kafka", "Публикация распределения остатков в central_kafka_producer")
+    Component(planning_engine, "Planning Engine", "Spring Boot", "Выполняет расчёт потребности в кормах на основе прогнозов и остатков")
+}
+
+Rel(rest_ctrl, remains_service, "Передаёт запросы")
+Rel(remains_service, supplier_repo, "Управление поставщиками")
+Rel(remains_service, remains_repo, "Управление остатками")
+Rel(remains_service, tsdb_reader, "Запрашивает фактические расходы")
+Rel(remains_service, planning_engine, "Запускает расчёт потребности")
+Rel(planning_engine, remains_repo, "Читает текущие остатки")
+Rel(planning_engine, tsdb_reader, "Читает исторический расход")
+Rel(remains_service, kafka_publisher, "Публикует распределение остатков")
+
+Rel(api_gateway, rest_ctrl, "Управление остатками и планирование поставок", "HTTPS")
+Rel(tsdb_reader, timescaledb_central, "Чтение событий по расходу кормов с агентов", "JDBC")
+Rel(supplier_repo, postgres_central, "Чтение/запись поставщиков", "JDBC")
+Rel(remains_repo, postgres_central, "Чтение/запись остатков", "JDBC")
+Rel(kafka_publisher, central_kafka_producer, "Публикация распределения остатков", "Kafka")
+@enduml

@@ -1,0 +1,28 @@
+@startuml L3_agent_api
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+System_Ext(mobile_app, "Мобильное приложение", "Интерфейс оператора")
+System_Ext(web_app, "Веб-приложение", "Интерфейс менеджера/администратора")
+
+Container_Ext(video_api, "API видеоаналитики", "Управление камерами/моделями/сессиями")
+Container_Ext(keycloak_agent, "Keycloak (локальный)", "Аутентификация, выдача JWT")
+Container_Ext(agent_orchestrator, "Оркестратор агента", "Координация локальных модулей, синхронизация")
+
+Container_Boundary(agent_api, "BFF агента") {
+    Component(auth_filter, "Authentication Filter", "Spring Keycloak", "Проверяет локальный JWT")
+    Component(routing, "Routing Engine", "Spring Boot", "Маршрутизация запросов: к оркестратору или к video_api")
+    Component(cache, "Local Cache", "Caffeine", "Кеширует ответы оркестратора (статусы, конфигурации)")
+}
+
+Rel(auth_filter, routing, "Проксирует запросы")
+Rel(routing, cache, "Читает/обновляет кеш на основе ответов от оркестратора")
+
+Rel(mobile_app, auth_filter, "Вызывает API (с JWT)", "HTTPS")
+Rel(web_app, auth_filter, "Вызывает API (с JWT)", "HTTPS")
+
+Rel(auth_filter, keycloak_agent, "Проверяет токен", "OIDC")
+
+Rel(routing, agent_orchestrator, "Вызывает все команды и получает все данные (кроме видео)", "REST")
+Rel(routing, video_api, "Управляет камерами/моделями/сессиями (прокси)", "HTTPS REST")
+
+@enduml

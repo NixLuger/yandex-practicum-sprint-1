@@ -1,0 +1,23 @@
+@startuml L3_ferm_service
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(api_gateway, "BFF центральной платформы", "Маршрутизация, аутентификация")
+Container_Ext(postgres_central, "Операционная БД центра", "PostgreSQL")
+
+Container_Boundary(ferm_service, "Сервис управления фермами") {
+    Component(rest_ctrl, "REST Controller", "Spring Boot", "Принимает запросы от BFF: регистрация агентов, получение статуса, настройки")
+    Component(ferm_service_logic, "Farm Service Logic", "Spring Boot", "Основная бизнес-логика: управление фермами, агентами, статусами")
+    Component(agent_registry, "Agent Registry", "Spring Boot", "Регистрация агентов, хранение их конфигураций")
+    Component(status_monitor, "Status Monitor", "Spring Boot", "Мониторинг статуса агентов (heartbeat, активность)")
+    Component(ferm_repo, "Farm Repository", "Spring Data JPA", "Работа с БД: фермы, агенты, конфигурации")
+}
+
+Rel(rest_ctrl, ferm_service_logic, "Передаёт запросы")
+Rel(ferm_service_logic, agent_registry, "Управляет регистрацией")
+Rel(ferm_service_logic, status_monitor, "Обновляет/читает статусы")
+Rel(agent_registry, ferm_repo, "Чтение/запись данных агентов")
+Rel(status_monitor, ferm_repo, "Чтение/запись статусов")
+
+Rel(api_gateway, rest_ctrl, "Вызывает API", "REST")
+Rel(ferm_repo, postgres_central, "Чтение/запись", "JDBC")
+@enduml

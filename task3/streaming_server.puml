@@ -1,0 +1,28 @@
+@startuml L3_streaming_server
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(video_manager, "Менеджер камер", "Управление RTSP/ONVIF, захват потока")
+Container_Ext(video_api, "API видеоаналитики", "Приём команд от агента")
+
+System_Ext(mobile_app, "Мобильное приложение", "Интерфейс оператора")
+System_Ext(web_app, "Веб-приложение", "Интерфейс менеджера/администратора")
+
+Container_Boundary(streaming_server, "Стриминговый сервер с MCU") {
+    Component(rtmp_ingest, "RTMP Ingest", "Nginx + RTMP module", "Принимает RTMP-потоки от video_manager")
+    Component(mcu_mixer, "MCU Mixer", "FFmpeg / GStreamer", "Компоновка потоков в сетку (мультиплексирование)")
+    Component(web_rtc_server, "WebRTC Server", "Janus / Pion", "Отдаёт поток по WebRTC")
+    Component(hls_server, "HLS Server", "Nginx + HLS", "Отдаёт поток по HLS")
+    Component(session_manager, "Session Manager", "Spring Boot", "Управляет сессиями пользователей (какая сетка кому)")
+}
+
+Rel(rtmp_ingest, mcu_mixer, "Передаёт потоки")
+Rel(mcu_mixer, web_rtc_server, "Передаёт скомпонованный поток")
+Rel(mcu_mixer, hls_server, "Передаёт скомпонованный поток")
+Rel(session_manager, mcu_mixer, "Управляет составом сетки (какие камеры)")
+
+Rel(video_manager, rtmp_ingest, "Получает RTMP от менеджера камер", "RTMP")
+Rel(video_api, session_manager, "Получает настройки сессий", "REST")
+Rel(web_rtc_server, mobile_app, "Отдаёт поток по WebRTC", "WebRTC")
+Rel(web_rtc_server, web_app, "Отдаёт поток по WebRTC", "WebRTC")
+Rel(hls_server, mobile_app, "Отдаёт поток по HLS (резерв)", "HLS")
+@enduml

@@ -1,0 +1,44 @@
+@startuml L3_agent_orchestrator
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(agent_api, "BFF агента", "Принимает команды от клиентов")
+Container_Ext(local_feeding, "Локальный сервис управления кормлением", "Управление кормушками/поилками")
+Container_Ext(local_events, "Локальный сервис событий и оповещений", "Обработка событий, оповещения")
+Container_Ext(local_livestock, "Локальный сервис учёта поголовья", "Учёт и оценка состояния")
+Container_Ext(local_forecast, "Локальный сервис прогнозирования", "Расчёт потребности в кормах")
+Container_Ext(device_drivers, "IoT шлюз", "Управление устройствами")
+Container_Ext(kafka_producer, "Producer Kafka", "Отправка событий в центр")
+Container_Ext(kafka_consumer, "Consumer Kafka", "Получение политик из центра")
+Container_Ext(video_api, "API видеоаналитики", "Источник SSE-уведомлений")
+Container_Ext(local_sqlite, "Локальная операционная БД", "Конфигурации, животные, события")
+Container_Ext(local_tsdb, "Локальное хранилище временных рядов", "Данные датчиков, метрики, тревоги")
+
+Container_Boundary(agent_orchestrator, "Оркестратор агента") {
+    Component(rest_api, "REST API", "Spring Boot", "Принимает команды от BFF")
+    Component(engine, "Orchestrator Engine", "Spring Boot", "Координирует вызовы локальных сервисов")
+    Component(sync_manager, "Sync Manager", "Spring Boot", "Управляет синхронизацией с центром (Kafka)")
+    Component(sse_listener, "SSE Listener", "Spring Boot", "Принимает события от видеоаналитики")
+    Component(local_storage, "Local Storage", "Spring Data", "Абстракция доступа к локальным БД")
+}
+
+Rel(rest_api, engine, "Передаёт команды")
+Rel(engine, sync_manager, "Запускает синхронизацию")
+Rel(engine, local_storage, "Читает/пишет данные")
+Rel(sse_listener, engine, "Передаёт события для обработки")
+Rel(sync_manager, local_storage, "Читает/пишет для синхронизации")
+
+Rel(agent_api, rest_api, "Вызывает команды", "REST")
+Rel(video_api, sse_listener, "Отправляет SSE-уведомления", "SSE")
+
+Rel(engine, local_feeding, "Управление кормлением", "REST")
+Rel(engine, local_events, "Обработка событий", "REST")
+Rel(engine, local_livestock, "Учёт поголовья", "REST")
+Rel(engine, local_forecast, "Прогнозирование", "REST")
+Rel(engine, device_drivers, "Управление устройствами", "MQTT/Modbus")
+
+Rel(sync_manager, kafka_producer, "Отправка событий и метрик", "Kafka")
+Rel(sync_manager, kafka_consumer, "Получение политик", "Kafka")
+
+Rel(local_storage, local_sqlite, "Чтение/запись", "JDBC")
+Rel(local_storage, local_tsdb, "Чтение/запись", "JDBC")
+@enduml

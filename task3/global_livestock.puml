@@ -1,0 +1,25 @@
+@startuml L3_global_livestock
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(api_gateway, "BFF центральной платформы", "Маршрутизация, аутентификация")
+Container_Ext(postgres_central, "Операционная БД центра", "PostgreSQL, хранит текущие данные о животных, группах, фермах")
+Container_Ext(timescaledb_central, "Хранилище временных рядов (центр)", "TimescaleDB, хранит события и агрегированные данные о поголовье")
+
+Container_Boundary(global_livestock, "Сервис глобального учёта") {
+    Component(rest_ctrl, "REST Controller", "Spring Boot", "Принимает запросы от BFF: получение данных о поголовье, ручная корректировка")
+    Component(livestock_service, "Livestock Service", "Spring Boot", "Основная бизнес-логика: ведение учёта, сравнение с событиями, регистрация/удаление")
+    Component(event_processor, "Event Processor", "Spring Boot", "Анализирует события из TimescaleDB, выявляет изменения в поголовье")
+    Component(tsdb_reader, "TimescaleDB Reader", "Spring Data JDBC", "Чтение событий и агрегированных данных из timescaledb_central")
+    Component(livestock_repo, "Livestock Repository", "Spring Data JPA", "Работа с postgres_central: животные, группы, фермы, текущие показатели")
+}
+
+Rel(rest_ctrl, livestock_service, "Передаёт запросы")
+Rel(livestock_service, livestock_repo, "Чтение/запись текущих данных")
+Rel(livestock_service, event_processor, "Запускает проверку событий (по расписанию или по запросу)")
+Rel(event_processor, tsdb_reader, "Читает события из TimescaleDB")
+Rel(event_processor, livestock_service, "Сообщает о необходимости регистрации/удаления")
+
+Rel(api_gateway, rest_ctrl, "Вызывает API", "REST")
+Rel(livestock_repo, postgres_central, "Чтение/запись", "JDBC")
+Rel(tsdb_reader, timescaledb_central, "Чтение событий и агрегированных данных", "JDBC")
+@enduml
