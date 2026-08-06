@@ -1,0 +1,25 @@
+@startuml L3_global_forecast
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(api_gateway, "BFF центральной платформы", "Маршрутизация, аутентификация")
+Container_Ext(rest_adapter, "REST-адаптер ERP", "Запрос данных о кормах из ERP")
+Container_Ext(postgres_central, "Операционная БД центра", "PostgreSQL, хранит текущие данные, нормы, политики")
+Container_Ext(timescaledb_central, "Хранилище временных рядов (центр)", "TimescaleDB, хранит исторические данные о кормлениях и поголовье")
+
+Container_Boundary(global_forecast, "Сервис глобального прогнозирования") {
+    Component(rest_api, "REST API", "Flask / Django", "Принимает запросы на прогноз от BFF")
+    Component(forecast_calculator, "Forecast Calculator", "Python", "Основная логика расчёта прогнозов")
+    Component(data_loader, "Data Loader", "Python + Pandas", "Загружает данные из ERP, PostgreSQL и TimescaleDB")
+    Component(model_engine, "Model Engine", "Python + Scikit-learn", "Строит/обновляет прогнозные модели (периодически)")
+}
+
+Rel(rest_api, forecast_calculator, "Запрашивает прогноз")
+Rel(forecast_calculator, model_engine, "Получает текущую модель")
+Rel(forecast_calculator, data_loader, "Загружает свежие данные для расчёта")
+Rel(data_loader, model_engine, "Передаёт данные для обучения (периодически)")
+
+Rel(api_gateway, rest_api, "Вызывает API", "HTTPS")
+Rel(data_loader, rest_adapter, "Запрашивает данные из ERP", "REST")
+Rel(data_loader, postgres_central, "Читает текущие данные (поголовье, нормы)", "JDBC")
+Rel(data_loader, timescaledb_central, "Читает исторические данные (фактические кормления)", "JDBC")
+@enduml

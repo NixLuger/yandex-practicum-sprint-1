@@ -1,0 +1,133 @@
+@startuml container_monitoring_main
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+Person(operator, "Оператор фермы", "Управляет кормлением, получает оповещения, смотрит видео")
+Person(manager, "Менеджер", "Анализирует отчёты, управляет запасами")
+Person(admin, "Администратор", "Настраивает систему и видеоаналитику")
+
+System_Ext(existing_platform, "Цифровая платформа АгроПром Х", "Kafka, Data Lake, DWH, BI, ERP")
+System_Ext(camera_providers, "Видеокамеры", "RTSP/ONVIF")
+System_Ext(device_providers, "Оборудование фермы", "Кормушки, поилки, фильтры")
+System_Ext(mobile_app, "Мобильное приложение", "Интерфейс оператора")
+System_Ext(web_app, "Веб-приложение", "Интерфейс менеджера/администратора")
+System_Ext(mobile_app2, "Мобильное приложение", "Интерфейс оператора")
+System_Ext(web_app2, "Веб-приложение", "Интерфейс менеджера/администратора")
+
+Container(kafka, "Брокер сообщений", "Apache Kafka", "Шина данных платформы мониторинга")
+Container(int_adapter, "Интеграционный адаптер", "Spring Kafka", "Обмен с агентами через kafka")
+
+System_Boundary(platform, "Центральная платформа мониторинга скота") {
+    Container(api_gateway, "BFF центральной платформы", "Spring Cloud Gateway", "Маршрутизация, аутентификация, управление политиками")
+    Container(ferm_service, "Сервис управления фермами", "Spring Boot", "Регистрация агентов, мониторинг статуса")
+    Container(global_feeding, "Сервис глобального управления кормлением", "Spring Boot", "Агрегация данных, глобальные политики")
+    Container(global_events, "Сервис глобальных событий", "Spring Boot", "Агрегация событий, глобальные оповещения, расход кормов")
+    Container(global_livestock, "Сервис глобального учёта", "Spring Boot", "Сводные данные по поголовью")
+    Container(metrics_service, "Сервис метрик", "Spring Boot", "Предоставление базовых и пользовательских метрик")
+    Container(global_feeding_remains, "Сервис глобального управления остатками кормов", "Spring Boot", "Поставщики, планирование закупок кормов, остатки на складе, прогнозирование")
+    ContainerDb(postgres_central, "Операционная БД центра", "PostgreSQL", "Фермы, пользователи, глобальные конфигурации")
+    ContainerDb(timescaledb_central, "Хранилище временных рядов (центр)", "TimescaleDB", "Агрегированные исторические данные")
+    Container(keycloak_central, "Центральный keycloak", "Keycloak", "Проверяет JWT, получает ключи, управление пользователями и ролями", "OIDC")
+    Container(central_kafka_producer, "Producer Kafka", "Kafka client", "Публикация информации по распределению остатков, публикация метрик, политик, конфигураций")
+    Container(central_kafka_consumer, "Consumer Kafka", "Kafka client", "Получение событий о всех процессах происходящих на агентах")
+}
+
+System_Boundary(agent, "Агент мониторинга скота (ферма)") {
+    Container(agent_api, "BFF агента", "Spring Boot", "API для мобильных/веб (офлайн-режим)")
+    Container(agent_orchestrator, "Оркестратор агента", "Python / Java", "Координация локальных модулей, синхронизация")
+    Container(local_feeding, "Локальный сервис управления кормлением", "Spring Boot", "Управление кормушками/поилками, чтение датчиков")
+    Container(keycloak_agent, "Агентский keycloak", "Keycloak", "Проверяет JWT, получает ключи, управление пользователями и ролями", "OIDC")
+    Container(local_events, "Локальный сервис событий и оповещений", "Spring Boot", "Обработка событий от видеоаналитики, оповещения оператора")
+    Container(local_livestock, "Локальный сервис учёта поголовья", "Spring Boot", "Приём счётчиков, оценка состояния животных")
+    Container(local_forecast, "Локальный сервис прогнозирования", "Spring Boot", "Упрощённый расчёт потребности в кормах")
+    Container(device_drivers, "IoT шлюз", "Node-RED", "Поддержка Modbus, OPC UA, MQTT, ZigBee, BLE")
+    ContainerDb(local_sqlite, "Локальная операционная БД", "PostgreSQL", "Конфигурации, животные, расписания")
+    ContainerDb(local_tsdb, "Локальное хранилище временных рядов", "TimescaleDB", "Данные датчиков, метрики, события")
+    Container(kafka_producer, "Producer Kafka", "Kafka Client", "Отправка событий и метрик в центр")
+    Container(kafka_consumer, "Consumer Kafka", "Kafka Client", "Получение политик и конфигураций от центра")
+}
+
+System_Boundary(video, "Платформа видеоанализа") {
+    Container(video_api, "API видеоаналитики", "Spring Boot", "Приём команд от агента (настройки камер, моделей)")
+    Container(video_manager, "Менеджер камер", "Spring Boot", "Управление RTSP/ONVIF, захват потока")
+    Container(neural_engine, "Нейросетевой движок", "Python + gRPC + PyTorch/TensorFlow", "Анализ видео, детекция событий")
+    Container(streaming_server, "Стриминговый сервер с MCU", "Java + Nginx + RTMP/WebRTC", "Приём RTMP потоков, мультиплексирование в сетку, отдача WebRTC/HLS")
+    ContainerDb(event_publisher, "Хранилище потока событий", "Redis Stream", "Хранит результаты анализа и события")
+}
+
+Rel(api_gateway, ferm_service, "Управление фермами", "REST")
+Rel(api_gateway, global_feeding, "Глобальное управление кормлением", "REST")
+Rel(api_gateway, global_events, "Глобальные события", "REST")
+Rel(api_gateway, global_livestock, "Сводные данные по поголовью", "REST")
+Rel(api_gateway, metrics_service, "Метрики", "REST")
+Rel(ferm_service, postgres_central, "Чтение/запись")
+Rel(global_feeding, postgres_central, "Чтение/запись")
+Rel(global_events, postgres_central, "Чтение/запись")
+Rel(global_events, central_kafka_consumer, "Получение событий агентов")
+Rel(global_livestock, postgres_central, "Чтение/запись")
+Rel(global_livestock, central_kafka_consumer, "Получение информации по поголовью")
+Rel(metrics_service, timescaledb_central, "Чтение/запись")
+Rel(metrics_service, postgres_central, "Управление записями метрикам")
+Rel(global_feeding, central_kafka_producer, "Публикация политик")
+Rel(global_feeding_remains, central_kafka_producer, "Публикация распределения остатков")
+Rel(global_events, timescaledb_central, "Запись агрегированных событий")
+Rel(global_feeding, timescaledb_central, "Запись агрегированных данных датчиков")
+Rel(global_livestock, timescaledb_central, "Запись агрегированных данных")
+Rel(api_gateway, keycloak_central, "Проверяет JWT, получает ключи, управление пользователями и ролями", "OIDC")
+Rel(int_adapter, kafka, "Обмен с Центральной платформой мониторинга", "Kafka")
+Rel(int_adapter, existing_platform, "Обмен с АгроПром Х", "Kafka")
+Rel(api_gateway, global_feeding_remains, "Управление остатками и планирование поставок", "HTTPS")
+Rel(global_feeding_remains, timescaledb_central, "Чтение событий по расходу кормов с агентов", "HTTPS")
+Rel(global_feeding_remains, postgres_central, "Чтение/запись по поставкам кормов", "HTTPS")
+
+Rel(agent_orchestrator, local_feeding, "Управление расписанием кормления", "внутренний")
+Rel(local_feeding, agent_orchestrator, "Передаёт SSE-уведомления о кормлении", "внутренний")
+Rel(agent_orchestrator, local_events, "Обработка событий", "внутренний")
+Rel(agent_orchestrator, local_livestock, "Учёт поголовья", "внутренний")
+Rel(agent_orchestrator, local_forecast, "Прогнозирование", "внутренний")
+Rel(agent_orchestrator, device_drivers, "Управление устройствами, получение событий с устройств", "внутренний")
+Rel(agent_api, agent_orchestrator, "Вызов команд", "REST")
+Rel(agent_api, keycloak_agent, "Проверяет JWT, получает ключи, управление пользователями и ролями", "OIDC")
+Rel(kafka_producer, agent_orchestrator, "Отправка событий", "внутренний")
+Rel(kafka_consumer, agent_orchestrator, "Получение политик", "внутренний")
+
+Rel(local_feeding, local_sqlite, "Чтение/запись")
+Rel(local_feeding, local_tsdb, "Чтение/запись")
+Rel(local_events, local_sqlite, "Чтение/запись")
+Rel(local_events, local_tsdb, "Чтение/запись")
+Rel(local_livestock, local_sqlite, "Чтение/запись")
+Rel(local_livestock, local_tsdb, "Чтение/запись")
+Rel(local_forecast, local_sqlite, "Чтение/запись")
+Rel(local_forecast, local_tsdb, "Чтение/запись")
+
+Rel(video_manager, neural_engine, "Передаёт кадры (gRPC)", "gRPC")
+Rel(neural_engine, event_publisher, "Публикует результаты", "REST")
+Rel(video_manager, streaming_server, "Передаёт RTMP-потоки", "RTMP")
+Rel(video_api, video_manager, "Управление настройками", "REST")
+Rel(video_api, neural_engine, "Управление моделями", "REST")
+Rel(video_api, streaming_server, "Управление сессиями", "REST")
+Rel(video_api, event_publisher, "Чтение событий", "REST")
+
+Rel(operator, web_app2, "Глобальные отчёты, политики", "HTTPS/WSS")
+Rel(manager, mobile_app2, "Глобальные отчёты", "HTTPS")
+Rel(admin, web_app2, "Управление системой", "HTTPS")
+
+Rel(streaming_server, mobile_app, "Отдаёт мультиплексированный поток", "WebRTC/HLS")
+Rel(streaming_server, web_app, "Отдаёт мультиплексированный поток", "WebRTC/HLS")
+
+Rel(agent_api, video_api, "Управление камерами/моделями/сессиями", "HTTPS REST")
+Rel(video_api, agent_orchestrator, "Принимает SSE-уведомления о событиях", "HTTP SSE")
+
+Rel(kafka_producer, kafka, "Публикует события, расход кормов (события кормления)", "Kafka API")
+Rel(kafka_consumer, kafka, "Получает конфигурации/политики", "Kafka API")
+
+Rel(central_kafka_producer, kafka, "Публикация информации", "Kafka API")
+Rel(central_kafka_consumer, kafka, "Получает события агентов", "Kafka API")
+
+Rel(video_manager, camera_providers, "Получает видеопоток", "RTSP/ONVIF")
+Rel(device_drivers, device_providers, "Управляет оборудованием", "Modbus/OPC UA/MQTT")
+
+Rel(mobile_app, agent_api, "Локальное управление и мониторинг", "HTTPS REST API")
+Rel(mobile_app2, api_gateway, "Локальное управление и мониторинг", "HTTPS REST API")
+Rel(web_app, agent_api, "Локальное управление и мониторинг", "HTTPS REST API")
+Rel(web_app2, api_gateway, "Локальное управление и мониторинг", "HTTPS REST API")
+@enduml

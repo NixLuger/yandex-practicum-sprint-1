@@ -1,0 +1,27 @@
+@startuml L3_global_events
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(api_gateway, "BFF центральной платформы", "Маршрутизация, аутентификация")
+Container_Ext(postgres_central, "Операционная БД центра", "PostgreSQL, хранит конфигурации оповещений, правила")
+Container_Ext(timescaledb_central, "Хранилище временных рядов (центр)", "TimescaleDB, хранит все события")
+Container_Ext(kafka_adapter, "Адаптер Kafka", "Spring Kafka, обмен с АгроПром Х и агентами")
+
+Container_Boundary(global_events, "Сервис глобальных событий") {
+    Component(rest_ctrl, "REST Controller", "Spring Boot", "Принимает запросы от BFF: чтение событий из TSDB, управление оповещениями")
+    Component(kafka_consumer, "Kafka Consumer", "Spring Kafka", "Подписка на события от агентов (через kafka_adapter)")
+    Component(event_service, "Event Service", "Spring Boot", "Основная бизнес-логика: обработка, валидация, сохранение в TSDB")
+    Component(tsdb_access, "TimescaleDB Access", "Spring Data JDBC", "Чтение и запись событий в timescaledb_central")
+    Component(alert_config_repo, "Alert Config Repository", "Spring Data JPA", "Работа с postgres_central: конфигурации оповещений, правила")
+}
+
+Rel(kafka_consumer, event_service, "Передаёт входящие события")
+Rel(rest_ctrl, event_service, "Передаёт запросы (чтение событий)")
+Rel(event_service, tsdb_access, "Чтение/запись событий в TimescaleDB")
+Rel(rest_ctrl, alert_config_repo, "Чтение/запись настроек оповещений")
+Rel(event_service, alert_config_repo, "Чтение настроек оповещений")
+
+Rel(api_gateway, rest_ctrl, "Вызывает API", "REST")
+Rel(kafka_consumer, kafka_adapter, "Подписка на события", "Kafka")
+Rel(tsdb_access, timescaledb_central, "Чтение/запись событий", "JDBC")
+Rel(alert_config_repo, postgres_central, "Чтение/запись конфигураций", "JDBC")
+@enduml

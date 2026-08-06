@@ -1,0 +1,29 @@
+@startuml L3_video_manager
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(video_api, "API видеоаналитики", "Приём команд от агента")
+Container_Ext(streaming_server, "Стриминговый сервер с MCU", "Приём RTMP, отдача WebRTC/HLS")
+Container_Ext(neural_engine, "Нейросетевой движок", "Анализ видео, детекция событий")
+
+System_Ext(camera_providers, "Видеокамеры", "RTSP/ONVIF")
+
+Container_Boundary(video_manager, "Менеджер камер") {
+    Component(rest_ctrl, "REST API", "Spring Boot", "Принимает настройки от video_api")
+    Component(camera_discovery, "Camera Discovery", "Spring Boot", "Поиск камер по ONVIF")
+    Component(stream_capture, "Stream Capture", "FFmpeg / JavaCV", "Захват RTSP-потоков")
+    Component(stream_publisher, "Stream Publisher", "Spring Boot", "Публикует RTMP-потоки в streaming_server")
+    Component(frame_buffer, "Frame Buffer", "ConcurrentQueue", "Буферизация кадров для нейросети")
+    Component(gRPC_client, "gRPC Client", "gRPC", "Отправляет кадры в neural_engine")
+}
+
+Rel(rest_ctrl, camera_discovery, "Управляет камерами")
+Rel(camera_discovery, stream_capture, "Запускает захват")
+Rel(stream_capture, stream_publisher, "Передаёт поток")
+Rel(stream_capture, frame_buffer, "Копирует кадры для аналитики")
+Rel(frame_buffer, gRPC_client, "Отправляет кадры")
+
+Rel(video_api, rest_ctrl, "Управление настройками захвата видеопотоков и буферизацией кадров", "REST")
+Rel(stream_publisher, streaming_server, "Отправляет RTMP поток", "RTMP")
+Rel(gRPC_client, neural_engine, "Передаёт кадры", "gRPC")
+Rel(stream_capture, camera_providers, "Захватывает RTSP", "RTSP/ONVIF")
+@enduml

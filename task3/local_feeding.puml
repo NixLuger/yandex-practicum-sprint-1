@@ -1,0 +1,24 @@
+@startuml L3_local_feeding
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(agent_orchestrator, "Оркестратор агента", "Координация локальных модулей")
+Container_Ext(local_sqlite, "Локальная операционная БД", "Конфигурации, расписания, животные")
+Container_Ext(local_tsdb, "Локальное хранилище временных рядов", "Данные датчиков, метрики, события")
+
+Container_Boundary(local_feeding, "Локальный сервис управления кормлением") {
+    Component(feeding_scheduler, "Feeding Scheduler", "Spring Boot", "Управляет расписанием кормления")
+    Component(decision_engine, "Decision Engine", "Spring Boot", "Принимает решения на основе датчиков")
+    Component(sensor_processor, "Sensor Service", "Spring Boot", "Обрабатывает данные с датчиков")
+    Component(rest_ctrl, "REST Controller", "Spring Boot", "Принимает команды от оркестратора")
+}
+
+Rel(rest_ctrl, feeding_scheduler, "Изменяет/создаёт расписание")
+Rel(sensor_processor, decision_engine, "Передаёт показания")
+
+Rel(agent_orchestrator, rest_ctrl, "Вызывает команды", "REST")
+Rel(feeding_scheduler, local_sqlite, "Читает/записывает расписание", "JDBC")
+Rel(feeding_scheduler, agent_orchestrator, "Передаёт SSE-уведомления о кормлении", "HTTP SSE")
+Rel(sensor_processor, local_tsdb, "Читает события датчиков", "JDBC")
+Rel(decision_engine, local_sqlite, "Читает политики кормления", "JDBC")
+Rel(feeding_scheduler, decision_engine, "Запрашивает решение на основании политик", "JDBC")
+@enduml

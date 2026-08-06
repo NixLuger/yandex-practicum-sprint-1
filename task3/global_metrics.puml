@@ -1,0 +1,24 @@
+@startuml L3_metrics_service
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(api_gateway, "BFF центральной платформы", "Маршрутизация, аутентификация")
+Container_Ext(postgres_central, "Операционная БД центра", "PostgreSQL, хранит правила формирования метрик")
+Container_Ext(timescaledb_central, "Хранилище временных рядов (центр)", "TimescaleDB, хранит события для расчёта метрик")
+
+Container_Boundary(metrics_service, "Сервис метрик") {
+    Component(rest_ctrl, "REST Controller", "Spring Boot", "Принимает запросы от BFF: создание/редактирование правил, получение вычисленных метрик")
+    Component(metrics_service_logic, "Metrics Service Logic", "Spring Boot", "Основная бизнес-логика: вычисление метрик по правилам")
+    Component(rule_repo, "Rule Repository", "Spring Data JPA", "Работа с postgres_central: хранение правил метрик (пользовательских)")
+    Component(tsdb_reader, "TimescaleDB Reader", "Spring Data JDBC", "Чтение событий из timescaledb_central для расчёта")
+    Component(calculator, "Calculator", "Spring Boot / Scripting", "Выполняет вычисления по правилам (SQL, Groovy и т.д.)")
+}
+
+Rel(rest_ctrl, metrics_service_logic, "Передаёт запросы")
+Rel(metrics_service_logic, rule_repo, "Чтение/запись правил")
+Rel(metrics_service_logic, tsdb_reader, "Запрос событий")
+Rel(metrics_service_logic, calculator, "Вычисление метрик по правилам (синхронно)")
+
+Rel(api_gateway, rest_ctrl, "Вызывает API", "REST")
+Rel(rule_repo, postgres_central, "Чтение/запись", "JDBC")
+Rel(tsdb_reader, timescaledb_central, "Чтение событий", "JDBC")
+@enduml

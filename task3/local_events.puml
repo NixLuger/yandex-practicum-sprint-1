@@ -1,0 +1,24 @@
+@startuml L3_local_events
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(agent_orchestrator, "Оркестратор агента", "Координация локальных модулей")
+Container_Ext(local_sqlite, "Локальная операционная БД", "Конфигурации, животные, события")
+Container_Ext(local_tsdb, "Локальное хранилище временных рядов", "Данные датчиков, метрики, тревоги")
+
+Container_Boundary(local_events, "Локальный сервис событий и оповещений") {
+    Component(rest_ctrl, "REST Controller", "Spring Boot", "Принимает события от оркестратора")
+    Component(event_processor, "Event Service", "Spring Boot", "Обрабатывает события")
+    Component(alert_engine, "Alert Engine", "Spring Boot", "Генерирует оповещения по правилам")
+    Component(notification_local, "Local Notification", "Spring Boot", "Отправляет уведомления (SMS/звук)")
+    Component(event_repo, "Event Repository", "Spring Data JPA", "Работа с локальной БД")
+}
+
+Rel(rest_ctrl, event_processor, "Передаёт/читает события")
+Rel(event_processor, alert_engine, "Передаёт события для проверки правил")
+Rel(alert_engine, notification_local, "Запускает оповещение")
+Rel(alert_engine, event_repo, "Сохраняет факт оповещения")
+
+Rel(agent_orchestrator, rest_ctrl, "Передаёт события", "REST")
+Rel(event_repo, local_sqlite, "Чтение/запись информации по кодам/объектам/правилам обработки событий", "JDBC")
+Rel(event_processor, local_tsdb, "Запись временных рядов событий", "JDBC")
+@enduml

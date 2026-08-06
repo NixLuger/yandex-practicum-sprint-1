@@ -1,0 +1,35 @@
+@startuml context_monitoring_main
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+Person(operator, "Оператор фермы", "Управляет кормлением, получает оповещения, смотрит видео")
+Person(manager, "Менеджер", "Анализирует отчёты, управляет запасами")
+Person(admin, "Администратор", "Настраивает систему и видеоаналитику")
+
+System(platform, "Платформа мониторинга скота", "BFF + Центральный сервер + kafka. Управляет бизнес-логикой и правами доступа, конфигурациями/политиками. Управление остатками кормов")
+System(video_platform, "Платформа видеоанализа", "Сервер RTSP/ONVIF с нейросетевым анализатором и стриминговым сервером")
+System(agent_platform, "Агент мониторинга скота", "Сервер фермы с агентом управления и мониторинга уровня фермы")
+
+System_Ext(device_providers, "Оборудование фермы", "Кормушки, поилки, фильтры")
+System_Ext(camera_providers, "Видеокамеры", "RTSP/ONVIF")
+
+System_Ext(mobile_app, "Мобильное приложение", "Интерфейс для операторов")
+System_Ext(web_app, "Веб-приложение", "Интерфейс для менеджеров и администраторов")
+
+Rel(operator, mobile_app, "Использует бизнес-логику", "HTTPS/WSS")
+Rel(manager, web_app, "Использует", "HTTPS")
+Rel(admin, web_app, "Управляет системой", "HTTPS")
+
+Rel(video_platform, mobile_app, "Отдаёт видеопоток", "WebRTC/RTSP")
+Rel(video_platform, web_app, "Отдаёт видеопоток", "WebRTC/HLS")
+
+Rel(agent_platform, video_platform, "Управляет настройками камер и моделей, получает события и метаданные", "HTTPS REST API")
+Rel(agent_platform, platform, "Передаёт события и метаданные (синхронизация с центральным сервером)", "Kafka API")
+
+Rel(video_platform, camera_providers, "Захватывает видеопоток", "RTSP/ONVIF")
+Rel(agent_platform, device_providers, "Управляет кормушками/поилками", "Modbus/OPC UA/MQTT")
+
+Rel(mobile_app, platform, "Получает глобальные отчёты и управляет политиками", "HTTPS REST API")
+Rel(mobile_app, agent_platform, "Локальное управление кормлением и мониторинг", "HTTPS REST API")
+Rel(web_app, platform, "Получает глобальные отчёты и управляет политиками", "HTTPS REST API")
+Rel(web_app, agent_platform, "Локальное управление кормлением и мониторинг", "HTTPS REST API")
+@enduml

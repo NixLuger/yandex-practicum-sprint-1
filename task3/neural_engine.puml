@@ -1,0 +1,26 @@
+@startuml L3_neural_engine
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(video_manager, "Менеджер камер", "Управление RTSP/ONVIF, захват потока")
+Container_Ext(event_publisher, "Хранилище потока событий", "Redis Stream, хранит результаты анализа и события")
+Container_Ext(video_api, "API видеоаналитики", "Приём команд от агента")
+
+Container_Boundary(neural_engine, "Нейросетевой движок") {
+    Component(gRPC_server, "gRPC Server", "Python + gRPC", "Принимает кадры от video_manager")
+    Component(model_loader, "Model Loader", "Python + PyTorch/TensorFlow", "Загружает нейросетевые модели и доп. настройки")
+    Component(inference_engine, "Inference Engine", "Python + PyTorch/TensorFlow", "Выполняет инференс")
+    Component(post_processor, "Post Processor", "Python", "Обрабатывает результаты (NMS, трекинг)")
+    Component(event_formatter, "Event Formatter", "Python", "Формирует JSON-события")
+    Component(stream_publisher, "Stream Publisher", "Python + Redis", "Публикует события в event_publisher")
+}
+
+Rel(gRPC_server, inference_engine, "Передаёт кадры")
+Rel(model_loader, inference_engine, "Загружает модели")
+Rel(inference_engine, post_processor, "Передаёт сырые результаты")
+Rel(post_processor, event_formatter, "Передаёт обработанные события")
+Rel(event_formatter, stream_publisher, "Публикует события")
+
+Rel(video_manager, gRPC_server, "Передаёт кадры в потоке", "gRPC")
+Rel(stream_publisher, event_publisher, "Публикует события в Redis Stream", "Redis")
+Rel(video_api, model_loader, "Передаёт команды на загрузку моделей и доп. настройки", "REST")
+@enduml

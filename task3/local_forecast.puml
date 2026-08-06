@@ -1,0 +1,29 @@
+@startuml L3_local_forecast
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(agent_orchestrator, "Оркестратор агента", "Координация локальных модулей, передача событий кормлений и запросов")
+Container_Ext(local_sqlite, "Локальная операционная БД", "Конфигурации, политики, расписания, данные о животных")
+Container_Ext(local_tsdb, "Локальное хранилище временных рядов", "Исторические данные о кормлениях, расходе кормов")
+
+Container_Boundary(local_forecast, "Локальный сервис прогнозирования") {
+    Component(rest_ctrl, "REST Controller", "Spring Boot", "Принимает команды от оркестратора: запуск прогноза, запрос прогнозов")
+    Component(forecast_engine, "Forecast Engine", "Python / Java", "Основная логика прогнозирования: расчёт потребности в кормах")
+    Component(data_loader, "Data Loader", "Spring Boot", "Загружает данные из local_sqlite и local_tsdb: поголовье, нормы, фактические расходы")
+    Component(calculator, "Calculator", "Python", "Выполняет математические расчёты прогнозов на основе данных")
+    Component(cache, "Local Cache", "Caffeine", "Кеширует результаты прогнозов для быстрого ответа")
+    Component(forecast_repo, "Forecast Repository", "Spring Data JPA", "Сохраняет/читает прогнозы в local_sqlite")
+}
+
+Rel(rest_ctrl, forecast_engine, "Передаёт команду на прогнозирование")
+Rel(forecast_engine, data_loader, "Запрашивает данные")
+Rel(data_loader, calculator, "Передаёт подготовленные данные")
+Rel(calculator, forecast_engine, "Возвращает результаты прогноза")
+Rel(forecast_engine, cache, "Сохраняет/читает прогнозы")
+Rel(forecast_engine, forecast_repo, "Сохраняет прогнозы для истории")
+Rel(rest_ctrl, cache, "Читает прогнозы напрямую из кеша")
+
+Rel(agent_orchestrator, rest_ctrl, "Вызывает команды (запуск прогноза, получение прогнозов)", "REST")
+Rel(data_loader, local_sqlite, "Читает политики, расписания, поголовье", "JDBC")
+Rel(data_loader, local_tsdb, "Читает фактические расходы кормов", "JDBC")
+Rel(forecast_repo, local_sqlite, "Сохраняет результаты прогнозов", "JDBC")
+@enduml

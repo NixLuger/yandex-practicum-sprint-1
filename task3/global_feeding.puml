@@ -1,0 +1,28 @@
+@startuml L3_global_feeding
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(api_gateway, "BFF центральной платформы", "Маршрутизация, аутентификация")
+Container_Ext(postgres_central, "Операционная БД центра", "PostgreSQL, хранит фермы, глобальные конфигурации, политики")
+Container_Ext(timescaledb_central, "Хранилище временных рядов (центр)", "TimescaleDB, хранит исторические данные о кормлениях с ферм")
+
+Container_Boundary(global_feeding, "Сервис глобального управления кормлением") {
+    Component(rest_ctrl, "REST Controller", "Spring Boot", "Принимает запросы от BFF: управление политиками, получение агрегированных данных")
+    Component(feeding_service, "Feeding Service", "Spring Boot", "Основная бизнес-логика: управление нормами, расписаниями, агрегация")
+    Component(policy_manager, "Policy Manager", "Spring Boot", "Управление глобальными политиками кормления (нормы, расписания)")
+    Component(aggregator, "Aggregator", "Spring Boot", "Агрегирует данные с ферм: фактическое потребление кормов, отклонения")
+    Component(feeding_repo, "Feeding Repository", "Spring Data JPA", "Работа с postgres_central: политики, нормы, расписания")
+    Component(tsdb_reader, "TimescaleDB Reader", "Spring Data JDBC", "Чтение данных из timescaledb_central для анализа")
+}
+
+Rel(rest_ctrl, feeding_service, "Передаёт запросы")
+Rel(feeding_service, policy_manager, "Управляет политиками")
+Rel(feeding_service, aggregator, "Запрашивает агрегированные данные")
+Rel(policy_manager, feeding_repo, "Чтение/запись политик")
+Rel(aggregator, feeding_repo, "Чтение данных о фермах, агентах")
+Rel(aggregator, tsdb_reader, "Чтение исторических данных о кормлениях")
+Rel(feeding_service, tsdb_reader, "Может инициировать чтение")
+
+Rel(api_gateway, rest_ctrl, "Вызывает API", "REST")
+Rel(feeding_repo, postgres_central, "Чтение/запись", "JDBC")
+Rel(tsdb_reader, timescaledb_central, "Чтение исторических данных", "JDBC")
+@enduml

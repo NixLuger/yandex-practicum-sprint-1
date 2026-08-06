@@ -1,0 +1,23 @@
+@startuml L3_local_livestock
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(agent_orchestrator, "Оркестратор агента", "Координация локальных модулей, передача событий видеоаналитики")
+Container_Ext(local_sqlite, "Локальная операционная БД", "Конфигурации, животные, события")
+Container_Ext(local_tsdb, "Локальное хранилище временных рядов", "Данные датчиков, метрики, тревоги")
+
+Container_Boundary(local_livestock, "Локальный сервис учёта поголовья") {
+    Component(rest_ctrl, "REST Controller", "Spring Boot", "Принимает команды от оркестратора: обновление учёта, запросы данных")
+    Component(livestock_service, "Livestock Service", "Spring Boot", "Бизнес-логика учёта поголовья: пересчёт, оценка состояния, обработка событий")
+    Component(event_handler, "Event Handler", "Spring Boot", "Обрабатывает входящие события (например, обнаружение новых животных, гибель) от оркестратора")
+    Component(livestock_repo, "Livestock Repository", "Spring Data JPA", "Работа с локальной БД (животные, группы, счётчики)")
+}
+
+Rel(rest_ctrl, livestock_service, "Передаёт команды")
+Rel(rest_ctrl, event_handler, "Передаёт события для обработки")
+Rel(event_handler, livestock_service, "Вызывает обновление учёта")
+Rel(livestock_service, livestock_repo, "Чтение/запись данных")
+
+Rel(agent_orchestrator, rest_ctrl, "Вызывает команды и передаёт события", "REST")
+Rel(livestock_repo, local_sqlite, "Чтение/запись", "JDBC")
+Rel(livestock_service, local_tsdb, "Запись исторических данных о поголовье и состоянии", "JDBC")
+@enduml
